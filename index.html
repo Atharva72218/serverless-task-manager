@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task Manager</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 32px auto; padding: 0 16px; }
+  input, select, button { font: inherit; padding: 8px; }
+  form, li { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+  input { flex: 1; min-width: 0; }
+  ul { padding: 0; }
+  li span { flex: 1; align-self: center; }
+</style>
+</head>
+<body>
+<h1>Task Manager</h1>
+<form id="config">
+  <input id="api" type="url" required placeholder="API invoke URL, ending in your stage name">
+  <button>Connect</button>
+</form>
+<form id="create">
+  <input id="title" required placeholder="New task">
+  <button>Add</button>
+</form>
+<p id="message" role="status"></p>
+<ul id="list"></ul>
+<script>
+const $ = id => document.getElementById(id);
+let api = "";
+try { api = localStorage.getItem("apiUrl") || ""; } catch {}
+$("api").value = api;
+
+async function call(path, method = "GET", body) {
+  const options = { method };
+  if (body) { options.headers = { "Content-Type": "application/json" }; options.body = JSON.stringify(body); }
+  const res = await fetch(api + path, options);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || res.status);
+  return data;
+}
+
+async function run(action) {
+  try {
+    $("message").textContent = "Working...";
+    if (action) await action();
+    const tasks = await call("/tasks");
+    $("list").replaceChildren(...tasks.map(render));
+    $("message").textContent = tasks.length ? "" : "No tasks yet.";
+  } catch (err) {
+    $("message").textContent = "Error: " + err.message;
+  }
+}
+
+function render(task) {
+  const li = document.createElement("li");
+  const name = document.createElement("span");
+  name.textContent = task.title;
+  const status = document.createElement("select");
+  for (const s of ["pending", "in-progress", "completed"]) status.add(new Option(s, s));
+  status.value = task.status;
+  const path = "/tasks/" + encodeURIComponent(task.taskId);
+  status.onchange = () => run(() => call(path, "PUT", { status: status.value }));
+  const del = document.createElement("button");
+  del.textContent = "Delete";
+  del.onclick = () => run(() => call(path, "DELETE"));
+  li.append(name, status, del);
+  return li;
+}
+
+$("config").onsubmit = e => {
+  e.preventDefault();
+  api = $("api").value.trim().replace(/\/+$/, "");
+  try { localStorage.setItem("apiUrl", api); } catch {}
+  run();
+};
+$("create").onsubmit = e => {
+  e.preventDefault();
+  run(async () => { await call("/tasks", "POST", { title: $("title").value }); $("title").value = ""; });
+};
+if (api) run();
+</script>
+</body>
+</html>
