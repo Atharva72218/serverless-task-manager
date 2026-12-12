@@ -22,7 +22,3 @@ A web app to add, view, update and delete tasks.
 ## Screenshots
 ![API Gateway](screenshots/api-gateway.png)
 ![Lambda permissions](screenshots/lambda-permissions.png)
-
-## Screenshots
-![API Gateway](screenshots/api-gateway.png)
-![Lambda permissions](screenshots/lambda-permissions.png)
